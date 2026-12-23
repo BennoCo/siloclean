@@ -126,6 +126,14 @@ dialog input{height:50px;border:1.5px solid #8A99A6;border-radius:14px;padding:0
 html.dark,html.dark body{background:var(--navy)}
 .splash{display:flex;flex-direction:column;width:100%;height:100dvh;background:var(--navy);color:#fff;padding-top:var(--st);overflow:hidden}
 .splash:active{opacity:1}
+.splash{position:relative}
+.splash>span,.splash .art{position:relative}
+.splash .dusk,.splash .sky{position:absolute;inset:0;width:100%;height:100%}
+.splash .dusk{background:linear-gradient(var(--navy) 12%,#4A4A86 48%,#D77F86 74%,#FFD29A);opacity:0}
+.splash.out{position:fixed;top:0;z-index:0;pointer-events:none}
+body:has(#app.reveal){background:var(--navy)}
+#app.reveal{position:relative;z-index:1;min-height:100dvh}
+#app.reveal::before{content:'';position:fixed;inset:0;background:var(--bg);z-index:-1}
 .splash>span{flex:1;display:grid;place-items:center}
 .splash>span svg{display:block;width:min(346px,88vw);height:auto;max-height:32dvh}
 .splash .art svg{display:block;width:100%;height:min(306px,55dvh)}
@@ -429,11 +437,48 @@ const pinArt=()=>h('div',{class:'art',html:`<svg aria-hidden="true" preserveAspe
 <path d="M196 306V276L216 258L236 276L256 258L276 276L296 258L316 276L336 258L356 276L376 258L390 270V306Z" fill="#FFF6A6"></path><path d="M196 276L216 258L236 276L256 258L276 276L296 258L316 276L336 258L356 276L376 258L390 270" fill="none" stroke="#0F2F47" stroke-width="3" stroke-linejoin="round"></path>
 </svg>`});
 let splash=!!S.pin, calm=false;   // Titelblatt als Begrüssung, wenn das Gerät schon angemeldet ist
-function endSplash(tap){ if(!splash) return; splash=false; calm=!tap; render(); if(S.in&&!me()) askWho(); }
+const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+function endSplash(tap){
+  if(!splash) return; const old=$('.splash'), app=$('#app'); splash=false; calm=!tap;
+  if(!old||still()||!old.animate){ render(); if(S.in&&!me()) askWho(); return; }
+  // Durchs Fenster: Titelblatt fährt heran, die Startseite öffnet sich aus einem Fenster des Turms
+  const p=new DOMPoint(182.7,137.3).matrixTransform(old.querySelector('.art svg').getScreenCTM());
+  const o=old.getBoundingClientRect(); Object.assign(old.style,{left:o.left+'px',width:o.width+'px'}); old.querySelector('.horse').classList.remove('rear');   // Umhängen würde die Bewegung neu starten
+  old.classList.add('out'); old.tabIndex=-1; old.setAttribute('aria-hidden','true'); document.body.append(old);
+  app.classList.add('reveal'); render(); scrollTo(0,0);
+  const b=app.getBoundingClientRect(), at=` at ${p.x-b.left}px ${p.y-b.top}px)`, R=Math.hypot(Math.max(p.x,innerWidth-p.x),Math.max(p.y,innerHeight-p.y))+20;
+  old.style.transformOrigin=`${p.x-o.left}px ${p.y}px`;
+  old.animate([{transform:'none'},{transform:'scale(4)'}],{duration:tap?450:750,easing:'cubic-bezier(.6,0,.8,.4)',fill:'both'});
+  const open=app.animate([{clipPath:'circle(0px'+at},{clipPath:`circle(${R}px`+at}],{delay:tap?0:200,duration:tap?450:650,easing:'cubic-bezier(.6,0,.3,1)',fill:'backwards'});
+  setTimeout(()=>{ old.remove(); open.cancel(); app.classList.remove('reveal'); if(S.in&&!me()&&!$('#dlg').open) askWho(); },tap?450:850);
+}
+// Es wird Nacht, der Schriftzug und die Fenster gehen nach und nach an
+function nightfall(root){
+  const NS='http://www.w3.org/2000/svg', rnd=Math.random, el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
+  const A=(e,k,o)=>e.animate(k,{fill:'both',easing:'ease-out',...o});
+  root.querySelectorAll('.art path[fill="#FFF9C9"]').forEach(p=>{
+    const g=Array.from({length:13},()=>[]); p.getAttribute('d').match(/M[^Z]+Z/g).forEach(w=>g[rnd()*13|0].push(w));
+    p.setAttribute('fill','#0F2F47'); p.setAttribute('opacity','.3');
+    p.after(...g.map(w=>{const e=el('path',{d:w.join(''),fill:'#FFF9C9'});A(e,[{opacity:0},{opacity:1,offset:.25},{opacity:.25,offset:.45},{opacity:1}],{delay:750+rnd()*1250,duration:260});return e}));
+  });
+  root.querySelectorAll('span path').forEach(p=>{
+    const m={}; for(const w of p.getAttribute('d').match(/M[^z]+z/g)){const[x,y]=w.slice(1).split('h')[0].split(' ').map(Number);const t=(y>100?420:0)+x*1.9;(m[t]??=[]).push(w)}
+    p.replaceWith(...Object.entries(m).map(([t,w])=>{const e=el('path',{d:w.join(''),fill:p.getAttribute('fill')});A(e,[{opacity:.1},{opacity:1,offset:.3},{opacity:.35,offset:.5},{opacity:1}],{delay:350+Number(t),duration:320});return e}));
+  });
+  const sky=el('svg',{class:'sky',viewBox:'0 0 390 844',preserveAspectRatio:'xMidYMid slice','aria-hidden':'true'}), dusk=h('i',{class:'dusk'});
+  for(let i=0;i<34;i++){const s=el('circle',{cx:rnd()*390,cy:20+rnd()*560,r:.7+rnd()*1.3,fill:'#fff'}), d=700+rnd()*900; sky.append(s);
+    A(s,[{opacity:0},{opacity:.8}],{delay:d,duration:400}); A(s,[{opacity:.8},{opacity:.2},{opacity:.8}],{delay:d+400,duration:1100+rnd()*1200,iterations:3,fill:'none'}); }
+  const f=el('path',{d:'M0 0L-70 -26',stroke:'#fff','stroke-width':2,'stroke-linecap':'round'}); sky.append(f);
+  A(f,[{opacity:0,transform:'translate(60px,40px)'},{opacity:1,offset:.25},{opacity:0,transform:'translate(400px,166px)'}],{delay:1750,duration:650,easing:'ease-in'});
+  A(dusk,[{opacity:1},{opacity:1,offset:.2},{opacity:0}],{duration:1700,easing:'ease-in-out'});
+  root.prepend(dusk,sky);
+}
 function splashView(){
   const art=pinArt(); art.querySelector('.horse').classList.add('rear'); neigh();
-  setTimeout(endSplash,matchMedia('(prefers-reduced-motion:reduce)').matches?1500:2900);
-  return h('button',{class:'splash','aria-label':'SiloClean, weiter zur Startseite',onclick:()=>endSplash(true)},h('span',{html:`<svg aria-hidden="true" viewBox="0 0 347 196"><path d="M58.5 0h9v9h-9zM71.5 0h9v9h-9zM84.5 0h9v9h-9zM45.5 13h9v9h-9zM97.5 13h9v9h-9zM45.5 26h9v9h-9zM58.5 39h9v9h-9zM71.5 39h9v9h-9zM84.5 39h9v9h-9zM97.5 52h9v9h-9zM45.5 65h9v9h-9zM97.5 65h9v9h-9zM58.5 78h9v9h-9zM71.5 78h9v9h-9zM84.5 78h9v9h-9zM123.5 0h9v9h-9zM136.5 0h9v9h-9zM149.5 0h9v9h-9zM136.5 13h9v9h-9zM136.5 26h9v9h-9zM136.5 39h9v9h-9zM136.5 52h9v9h-9zM136.5 65h9v9h-9zM123.5 78h9v9h-9zM136.5 78h9v9h-9zM149.5 78h9v9h-9zM175.5 0h9v9h-9zM175.5 13h9v9h-9zM175.5 26h9v9h-9zM175.5 39h9v9h-9zM175.5 52h9v9h-9zM175.5 65h9v9h-9zM175.5 78h9v9h-9zM188.5 78h9v9h-9zM201.5 78h9v9h-9zM214.5 78h9v9h-9zM253.5 0h9v9h-9zM266.5 0h9v9h-9zM279.5 0h9v9h-9zM240.5 13h9v9h-9zM292.5 13h9v9h-9zM240.5 26h9v9h-9zM292.5 26h9v9h-9zM240.5 39h9v9h-9zM292.5 39h9v9h-9zM240.5 52h9v9h-9zM292.5 52h9v9h-9zM240.5 65h9v9h-9zM292.5 65h9v9h-9zM253.5 78h9v9h-9zM266.5 78h9v9h-9zM279.5 78h9v9h-9z" fill="#FFF9C9"></path><path d="M13 109h9v9h-9zM26 109h9v9h-9zM39 109h9v9h-9zM0 122h9v9h-9zM52 122h9v9h-9zM0 135h9v9h-9zM0 148h9v9h-9zM0 161h9v9h-9zM0 174h9v9h-9zM52 174h9v9h-9zM13 187h9v9h-9zM26 187h9v9h-9zM39 187h9v9h-9zM78 109h9v9h-9zM78 122h9v9h-9zM78 135h9v9h-9zM78 148h9v9h-9zM78 161h9v9h-9zM78 174h9v9h-9zM78 187h9v9h-9zM91 187h9v9h-9zM104 187h9v9h-9zM117 187h9v9h-9zM143 109h9v9h-9zM156 109h9v9h-9zM169 109h9v9h-9zM182 109h9v9h-9zM143 122h9v9h-9zM143 135h9v9h-9zM143 148h9v9h-9zM156 148h9v9h-9zM169 148h9v9h-9zM143 161h9v9h-9zM143 174h9v9h-9zM143 187h9v9h-9zM156 187h9v9h-9zM169 187h9v9h-9zM182 187h9v9h-9zM221 109h9v9h-9zM234 109h9v9h-9zM247 109h9v9h-9zM208 122h9v9h-9zM260 122h9v9h-9zM208 135h9v9h-9zM260 135h9v9h-9zM208 148h9v9h-9zM221 148h9v9h-9zM234 148h9v9h-9zM247 148h9v9h-9zM260 148h9v9h-9zM208 161h9v9h-9zM260 161h9v9h-9zM208 174h9v9h-9zM260 174h9v9h-9zM208 187h9v9h-9zM260 187h9v9h-9zM286 109h9v9h-9zM338 109h9v9h-9zM286 122h9v9h-9zM299 122h9v9h-9zM338 122h9v9h-9zM286 135h9v9h-9zM299 135h9v9h-9zM338 135h9v9h-9zM286 148h9v9h-9zM312 148h9v9h-9zM338 148h9v9h-9zM286 161h9v9h-9zM325 161h9v9h-9zM338 161h9v9h-9zM286 174h9v9h-9zM325 174h9v9h-9zM338 174h9v9h-9zM286 187h9v9h-9zM338 187h9v9h-9z" fill="#FFF9C9"></path></svg>`}),art);
+  setTimeout(endSplash,still()?1500:3000);
+  const v=h('button',{class:'splash','aria-label':'SiloClean, weiter zur Startseite',onclick:()=>endSplash(true)},h('span',{html:`<svg aria-hidden="true" viewBox="0 0 347 196"><path d="M58.5 0h9v9h-9zM71.5 0h9v9h-9zM84.5 0h9v9h-9zM45.5 13h9v9h-9zM97.5 13h9v9h-9zM45.5 26h9v9h-9zM58.5 39h9v9h-9zM71.5 39h9v9h-9zM84.5 39h9v9h-9zM97.5 52h9v9h-9zM45.5 65h9v9h-9zM97.5 65h9v9h-9zM58.5 78h9v9h-9zM71.5 78h9v9h-9zM84.5 78h9v9h-9zM123.5 0h9v9h-9zM136.5 0h9v9h-9zM149.5 0h9v9h-9zM136.5 13h9v9h-9zM136.5 26h9v9h-9zM136.5 39h9v9h-9zM136.5 52h9v9h-9zM136.5 65h9v9h-9zM123.5 78h9v9h-9zM136.5 78h9v9h-9zM149.5 78h9v9h-9zM175.5 0h9v9h-9zM175.5 13h9v9h-9zM175.5 26h9v9h-9zM175.5 39h9v9h-9zM175.5 52h9v9h-9zM175.5 65h9v9h-9zM175.5 78h9v9h-9zM188.5 78h9v9h-9zM201.5 78h9v9h-9zM214.5 78h9v9h-9zM253.5 0h9v9h-9zM266.5 0h9v9h-9zM279.5 0h9v9h-9zM240.5 13h9v9h-9zM292.5 13h9v9h-9zM240.5 26h9v9h-9zM292.5 26h9v9h-9zM240.5 39h9v9h-9zM292.5 39h9v9h-9zM240.5 52h9v9h-9zM292.5 52h9v9h-9zM240.5 65h9v9h-9zM292.5 65h9v9h-9zM253.5 78h9v9h-9zM266.5 78h9v9h-9zM279.5 78h9v9h-9z" fill="#FFF9C9"></path><path d="M13 109h9v9h-9zM26 109h9v9h-9zM39 109h9v9h-9zM0 122h9v9h-9zM52 122h9v9h-9zM0 135h9v9h-9zM0 148h9v9h-9zM0 161h9v9h-9zM0 174h9v9h-9zM52 174h9v9h-9zM13 187h9v9h-9zM26 187h9v9h-9zM39 187h9v9h-9zM78 109h9v9h-9zM78 122h9v9h-9zM78 135h9v9h-9zM78 148h9v9h-9zM78 161h9v9h-9zM78 174h9v9h-9zM78 187h9v9h-9zM91 187h9v9h-9zM104 187h9v9h-9zM117 187h9v9h-9zM143 109h9v9h-9zM156 109h9v9h-9zM169 109h9v9h-9zM182 109h9v9h-9zM143 122h9v9h-9zM143 135h9v9h-9zM143 148h9v9h-9zM156 148h9v9h-9zM169 148h9v9h-9zM143 161h9v9h-9zM143 174h9v9h-9zM143 187h9v9h-9zM156 187h9v9h-9zM169 187h9v9h-9zM182 187h9v9h-9zM221 109h9v9h-9zM234 109h9v9h-9zM247 109h9v9h-9zM208 122h9v9h-9zM260 122h9v9h-9zM208 135h9v9h-9zM260 135h9v9h-9zM208 148h9v9h-9zM221 148h9v9h-9zM234 148h9v9h-9zM247 148h9v9h-9zM260 148h9v9h-9zM208 161h9v9h-9zM260 161h9v9h-9zM208 174h9v9h-9zM260 174h9v9h-9zM208 187h9v9h-9zM260 187h9v9h-9zM286 109h9v9h-9zM338 109h9v9h-9zM286 122h9v9h-9zM299 122h9v9h-9zM338 122h9v9h-9zM286 135h9v9h-9zM299 135h9v9h-9zM338 135h9v9h-9zM286 148h9v9h-9zM312 148h9v9h-9zM338 148h9v9h-9zM286 161h9v9h-9zM325 161h9v9h-9zM338 161h9v9h-9zM286 174h9v9h-9zM325 174h9v9h-9zM338 174h9v9h-9zM286 187h9v9h-9zM338 187h9v9h-9z" fill="#FFF9C9"></path></svg>`}),art);
+  if(!still()&&v.animate) nightfall(v);
+  return v;
 }
 function pinView(){
   const inp=h('input',{type:'password',autocomplete:'current-password','aria-label':'Haushalts-PIN',placeholder:'••••••',value:S.typed,disabled:S.busy,oninput:e=>{S.typed=e.target.value}});
