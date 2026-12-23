@@ -185,6 +185,7 @@ function icon(d,size=24,w=2){
   p.setAttribute('d',d); s.append(p); return s;
 }
 const ls={get(k){try{return localStorage.getItem('siloclean:'+k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem('siloclean:'+k):localStorage.setItem('siloclean:'+k,v)}catch{}}};
+const old=k=>{try{return localStorage.getItem('putzdoku:'+k)}catch{return null}};   // Anmeldung der früheren Version übernehmen
 const pad=n=>String(n).padStart(2,'0');
 const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d||1)};
@@ -198,7 +199,7 @@ const dayText=s=>{const t=fmt(parse(s),{day:'numeric',month:'long'});if(s===toda
   return fmt(parse(s),{weekday:'long',day:'numeric',month:'long',...(s.slice(0,4)!==today().slice(0,4)?{year:'numeric'}:{})})};
 
 // ---------- Zustand ----------
-const S={pin:ls.get('pin'),in:false,members:[],chores:[],entries:[],loaded:false,tab:'start',who:ls.get('who'),all:false,month:curMonth(),
+const S={pin:ls.get('pin')||old('pin'),in:false,members:[],chores:[],entries:[],loaded:false,tab:'start',who:ls.get('who')||old('me'),all:false,month:curMonth(),
   sel:null,date:today(),saved:null,edit:null,filter:null,open:null,limit:40,quick:null,busy:false,typed:'',err:''};
 const active=()=>S.members.filter(m=>m.active), chores=()=>S.chores.filter(c=>c.active);
 const color=id=>COLORS[Math.max(0,S.members.findIndex(m=>m.id===id))%COLORS.length];
@@ -235,7 +236,7 @@ async function load(){
   S.loaded=true; return true;
 }
 async function refresh(){ try{ if(await load()&&!$('#dlg').open) render(); }catch(e){ if(S.in) toast(e.message); } }
-function logout(msg,keep){ if(!keep){S.pin=null;ls.set('pin',null);} S.in=false; S.typed=''; S.err=msg||''; $('#dlg').close(); render(); }
+function logout(msg,keep){ if(!keep){S.pin=null;ls.set('pin',null);try{localStorage.removeItem('putzdoku:pin')}catch{}} S.in=false; S.typed=''; S.err=msg||''; $('#dlg').close(); render(); }
 async function login(pin){
   if(!pin||S.busy) return; S.busy=true; S.err=''; S.pin=pin; render();
   try{ await load(); S.in=true; ls.set('pin',pin); S.typed=''; }
@@ -367,7 +368,7 @@ V.haushalt=()=>[
     h('button',{class:'edit','aria-label':c.name+' bearbeiten',onclick:()=>editChore(c)},h('span',{class:'ic',style:'background:'+pastel(c)},icon(ic(c)[1],23,1.9)),h('span',{class:'grow',style:'font-weight:600;line-height:1.25',text:c.name})),
     h('span',{class:'step'},h('button',{'aria-label':c.name+': weniger Credits',onclick:()=>step(c,-1)},icon(U.minus,18,2.4)),h('span',{text:num(c.credits)}),h('button',{'aria-label':c.name+': mehr Credits',onclick:()=>step(c,1)},icon(U.plus,18,2.4)))))),
   h('p',{class:'mute',text:'Tippe auf eine Arbeit oder Person, um sie zu bearbeiten. Neue Credits gelten ab jetzt, bisherige Einträge behalten ihren Wert.'}),
-  h('button',{class:'btn s',text:'Abmelden',onclick:()=>logout()})
+  h('div',{class:'two'},h('button',{class:'btn s',text:'PIN anzeigen',onclick:()=>sheet('Euer Haushalts-PIN',h('p',{style:'font-size:32px;font-weight:600;letter-spacing:.08em;text-align:center;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text',text:S.pin}),h('p',{class:'mute',style:'margin-top:12px;text-align:center',text:'Diesen PIN braucht ihr zum Anmelden auf einem neuen Gerät.'}))}),h('button',{class:'btn s',text:'Abmelden',onclick:()=>logout()}))
 ];
 
 // ---------- Blätter ----------
