@@ -120,6 +120,8 @@ dialog input{height:50px;border:1.5px solid #8A99A6;border-radius:14px;padding:0
 .icons [aria-pressed=true]{background:var(--navy);color:#fff}
 .x{width:44px;height:44px;background:var(--soft)}
 .pin{min-height:100dvh;display:flex;flex-direction:column;background:#fff}
+.pin::before{content:'';position:fixed;top:0;left:0;right:0;height:max(var(--st),6px);background:var(--navy);z-index:2}
+html.dark,html.dark body{background:var(--navy)}
 .pin .art{height:36dvh;min-height:190px;background:var(--navy);flex:none;padding-top:var(--st)}
 .pin .art svg{display:block;width:100%;height:100%}
 .pin form{flex:1;padding:20px 36px calc(20px + var(--sb));display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:10px;text-align:center}
@@ -409,7 +411,9 @@ function pinView(){
 }
 function go(t,keep){ S.tab=t; if(t==='erfassen'&&!keep){S.edit=null;S.saved=null;S.date=today();} if(t!=='erfassen') S.edit=null; S.open=null; render(); scrollTo(0,0); }
 function render(){
-  const app=$('#app');
+  const app=$('#app'), dark=!S.in&&!(S.pin&&!S.loaded&&S.busy);
+  document.documentElement.classList.toggle('dark',dark);   // Statusleiste und Rand passend zur Ansicht färben
+  $('meta[name=theme-color]').content=dark?'#0F2F47':'#F6F5F9';
   if(!S.in){ app.replaceChildren(S.pin&&!S.loaded&&S.busy?h('main',{},h('div',{class:'empty',text:'Lade Daten …'})):pinView()); return; }
   const f=document.activeElement, fl=f&&app.contains(f)?f.getAttribute('aria-label'):null, sx=($('.months')||{}).scrollLeft;
   app.replaceChildren(h('main',{},V[S.tab]()),h('nav',{'aria-label':'Hauptnavigation'},NAV.map(([k,l,d])=>h('button',{'aria-current':S.tab===k?'page':null,'aria-label':l||'Arbeit erfassen',onclick:()=>go(k)},l?icon(d,22,2.2):h('span',{class:'ic plus'},icon(d,24,2.4)),l))));
